@@ -29,6 +29,11 @@ on:
         type: string
         default: ""
 
+      working-directory:
+        required: false
+        type: string
+        default: "."
+
       test-args:
         required: false
         type: string
@@ -67,15 +72,20 @@ jobs:
     name: Lint
     runs-on: ${{ inputs.runs-on }}
     if: ${{ inputs.toolchain != '' }}
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
     steps:
       - name: Setup Rust
-        uses: so1ve/workflows/setup-rust@v1
+        uses: so1ve/workflows/setup-rust@v2
         with:
           toolchain: ${{ inputs.toolchain }}
           components: rustfmt, clippy
+          working-directory: ${{ inputs.working-directory }}
 
       - name: Stage project setup
         if: ${{ inputs.setup != '' }}
+        working-directory: .
         shell: bash
         run: |
           mkdir -p .github/actions/__rust-ci-setup
@@ -101,14 +111,19 @@ jobs:
         os: ${{ fromJson(format('[{0}]', inputs.runs-on-matrix)) }}
       fail-fast: false
     if: ${{ inputs.test && inputs.toolchain != '' }}
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
     steps:
       - name: Setup Rust
-        uses: so1ve/workflows/setup-rust@v1
+        uses: so1ve/workflows/setup-rust@v2
         with:
           toolchain: ${{ inputs.toolchain }}
+          working-directory: ${{ inputs.working-directory }}
 
       - name: Stage project setup
         if: ${{ inputs.setup != '' }}
+        working-directory: .
         shell: bash
         run: |
           mkdir -p .github/actions/__rust-ci-setup

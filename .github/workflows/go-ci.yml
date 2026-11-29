@@ -1,0 +1,184 @@
+name: Go CI
+
+on:
+  workflow_call:
+    inputs:
+      go-version:
+        required: false
+        type: string
+        default: ""
+
+      go-version-file:
+        required: false
+        type: string
+        default: "go.mod"
+
+      working-directory:
+        required: false
+        type: string
+        default: "."
+
+      cache:
+        required: false
+        type: boolean
+        default: true
+
+      cgo-enabled:
+        required: false
+        type: string
+        default: ""
+
+      gofumpt:
+        required: false
+        type: boolean
+        default: true
+
+      gofumpt-version:
+        required: false
+        type: string
+        default: "latest"
+
+      fmt-check:
+        required: false
+        type: string
+        default: "gofumpt -w . && git diff --exit-code ."
+
+      vet:
+        required: false
+        type: boolean
+        default: true
+
+      vet-command:
+        required: false
+        type: string
+        default: "go vet ./..."
+
+      golangci-lint:
+        required: false
+        type: boolean
+        default: true
+
+      golangci-lint-version:
+        required: false
+        type: string
+        default: "latest"
+
+      golangci-lint-args:
+        required: false
+        type: string
+        default: ""
+
+      test:
+        required: false
+        type: boolean
+        default: true
+
+      test-command:
+        required: false
+        type: string
+        default: "go test -count=1 ./..."
+
+      setup:
+        description: Directory containing a setup composite action in the caller repository
+        required: false
+        type: string
+        default: ""
+
+      runs-on:
+        required: false
+        type: string
+        default: ubuntu-latest
+
+      runs-on-matrix:
+        required: false
+        type: string
+        default: '"ubuntu-latest","windows-latest","macos-latest"'
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ${{ inputs.runs-on }}
+    env:
+      CGO_ENABLED: ${{ inputs.cgo-enabled }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - name: Setup Go
+        uses: so1ve/workflows/setup-go@v2
+        with:
+          go-version: ${{ inputs.go-version }}
+          go-version-file: ${{ inputs.go-version-file }}
+          cache: ${{ inputs.cache }}
+          working-directory: ${{ inputs.working-directory }}
+
+      - name: Stage project setup
+        if: ${{ inputs.setup != '' }}
+        working-directory: .
+        shell: bash
+        run: |
+          mkdir -p .github/actions/__go-ci-setup
+          cp -R "${{ inputs.setup }}"/. .github/actions/__go-ci-setup
+
+      - name: Setup project
+        if: ${{ inputs.setup != '' }}
+        uses: ./.github/actions/__go-ci-setup
+
+      - name: Install gofumpt
+        if: ${{ inputs.gofumpt && inputs.gofumpt-version != '' }}
+        run: go install "mvdan.cc/gofumpt@${{ inputs.gofumpt-version }}"
+
+      - name: Check formatting
+        run: ${{ inputs.fmt-check }}
+        if: ${{ inputs.gofumpt }}
+
+      - name: Go vet
+        run: ${{ inputs.vet-command }}
+        if: ${{ inputs.vet }}
+
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@v9
+        if: ${{ inputs.golangci-lint }}
+        with:
+          version: ${{ inputs.golangci-lint-version }}
+          working-directory: ${{ inputs.working-directory }}
+          args: ${{ inputs.golangci-lint-args }}
+
+  test:
+    name: Test
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: ${{ fromJson(format('[{0}]', inputs.runs-on-matrix)) }}
+      fail-fast: false
+    if: ${{ inputs.test }}
+    env:
+      CGO_ENABLED: ${{ inputs.cgo-enabled }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - name: Setup Go
+        uses: so1ve/workflows/setup-go@v2
+        with:
+          go-version: ${{ inputs.go-version }}
+          go-version-file: ${{ inputs.go-version-file }}
+          cache: ${{ inputs.cache }}
+          working-directory: ${{ inputs.working-directory }}
+
+      - name: Stage project setup
+        if: ${{ inputs.setup != '' }}
+        working-directory: .
+        shell: bash
+        run: |
+          mkdir -p .github/actions/__go-ci-setup
+          cp -R "${{ inputs.setup }}"/. .github/actions/__go-ci-setup
+
+      - name: Setup project
+        if: ${{ inputs.setup != '' }}
+        uses: ./.github/actions/__go-ci-setup
+
+      - name: Run tests
+        run: ${{ inputs.test-command }}

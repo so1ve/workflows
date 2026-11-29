@@ -7,7 +7,7 @@
   "scripts": {
     "lint": "eslint . && prettier --check .",
     "lint:fix": "eslint . --fix && prettier --write .",
-    "release": "bumpp && git update-ref refs/heads/v1 refs/heads/main && git push origin v1 --force"
+    "release": "bumpp && git update-ref refs/heads/v2 refs/heads/main && git push origin v2 --force"
   },
   "devDependencies": {
     "@so1ve/eslint-config": "^4.7.0",

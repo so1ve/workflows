@@ -2,6 +2,10 @@ name: Setup JavaScript
 description: Setup JavaScript environment
 
 inputs:
+  checkout:
+    description: Whether to run actions/checkout
+    default: "true"
+
   persist-credentials:
     description: Whether to configure the token or SSH key with the local git config
     default: "false"
@@ -38,6 +42,7 @@ runs:
   using: composite
   steps:
     - name: Checkout
+      if: ${{ inputs.checkout == 'true' }}
       uses: actions/checkout@v7
       with:
         persist-credentials: ${{ inputs.persist-credentials }}

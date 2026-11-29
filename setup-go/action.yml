@@ -1,0 +1,58 @@
+name: Setup Go
+description: Setup Go environment
+
+inputs:
+  checkout:
+    description: Whether to run actions/checkout
+    default: "true"
+
+  persist-credentials:
+    description: Whether to configure the token or SSH key with the local git config
+    default: "false"
+
+  fetch-all:
+    description: Whether to fetch all history for all branches and tags.
+    default: "false"
+
+  go-version:
+    description: "Go version to use. Examples: stable, 1.24"
+    default: ""
+
+  go-version-file:
+    description: Path to go.mod or go.work file relative to working-directory
+    default: "go.mod"
+
+  check-latest:
+    description: Whether to check for the latest Go release
+    default: "false"
+
+  cache:
+    description: Whether to enable Go module/build cache
+    default: "true"
+
+  cache-dependency-path:
+    description: Path to dependency file for Go cache key
+    default: ""
+
+  working-directory:
+    description: Working directory containing the Go module
+    default: "."
+
+runs:
+  using: composite
+  steps:
+    - name: Checkout
+      if: ${{ inputs.checkout == 'true' }}
+      uses: actions/checkout@v7
+      with:
+        persist-credentials: ${{ inputs.persist-credentials }}
+        fetch-depth: "${{ inputs.fetch-all == 'true' && '0' || '1' }}"
+
+    - name: Setup Go
+      uses: actions/setup-go@v7
+      with:
+        go-version: ${{ inputs.go-version }}
+        go-version-file: ${{ inputs.go-version == '' && inputs.go-version-file != '' && format('{0}/{1}', inputs.working-directory, inputs.go-version-file) || '' }}
+        check-latest: ${{ inputs.check-latest == 'true' }}
+        cache: ${{ inputs.cache == 'true' }}
+        cache-dependency-path: ${{ inputs.cache-dependency-path }}

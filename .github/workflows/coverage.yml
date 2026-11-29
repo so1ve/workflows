@@ -29,7 +29,7 @@ jobs:
 
     steps:
       - name: Setup JS
-        uses: so1ve/workflows/setup-js@v1
+        uses: so1ve/workflows/setup-js@v2
         with:
           working-directory: ${{ inputs.working-directory }}
 

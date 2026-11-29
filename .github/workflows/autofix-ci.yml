@@ -3,48 +3,177 @@ name: autofix.ci
 on:
   workflow_call:
     inputs:
-      command:
-        required: false
-        type: string
-        default: pnpm run lint:fix
-      build:
-        required: false
-        type: string
-        default: pnpm run build
-      build-for-lint:
+      js:
         required: false
         type: boolean
         default: false
+      js-working-directory:
+        required: false
+        type: string
+        default: "."
+      js-command:
+        required: false
+        type: string
+        default: pnpm run lint:fix
+      js-build:
+        required: false
+        type: string
+        default: pnpm run build
+      js-build-for-lint:
+        required: false
+        type: boolean
+        default: false
+
+      go:
+        required: false
+        type: boolean
+        default: false
+      go-version:
+        required: false
+        type: string
+        default: ""
+      go-version-file:
+        required: false
+        type: string
+        default: "go.mod"
+      go-working-directory:
+        required: false
+        type: string
+        default: "."
+      gofumpt-version:
+        required: false
+        type: string
+        default: "latest"
+      go-command:
+        required: false
+        type: string
+        default: "gofumpt -w ."
+
+      rust:
+        required: false
+        type: boolean
+        default: false
+      rust-toolchain:
+        required: false
+        type: string
+        default: nightly
+      rust-working-directory:
+        required: false
+        type: string
+        default: "."
+      rust-command:
+        required: false
+        type: string
+        default: "cargo fmt"
+
+      setup:
+        description: Directory containing a setup composite action in the caller repository
+        required: false
+        type: string
+        default: ""
+      command:
+        required: false
+        type: string
+        default: ""
       working-directory:
         required: false
         type: string
         default: "."
+      runs-on:
+        required: false
+        type: string
+        default: ubuntu-latest
+      commit-message:
+        required: false
+        type: string
+        default: "chore: apply automatic fixes"
 
 jobs:
   autofix:
-    runs-on: ubuntu-latest
+    runs-on: ${{ inputs.runs-on }}
     permissions:
       contents: read
-    defaults:
-      run:
-        working-directory: ${{ inputs.working-directory }}
-
     steps:
-      - name: Setup JS
-        uses: so1ve/workflows/setup-js@v1
+      - name: Checkout
+        uses: actions/checkout@v7
         with:
-          no-frozen-lockfile: true
-          working-directory: ${{ inputs.working-directory }}
+          persist-credentials: "false"
 
-      - name: Build
-        run: ${{ inputs.build }}
-        if: ${{ inputs.build-for-lint }}
+      - name: Setup JS
+        if: ${{ inputs.js }}
+        uses: so1ve/workflows/setup-js@v2
+        with:
+          checkout: "false"
+          no-frozen-lockfile: "true"
+          working-directory: ${{ inputs.js-working-directory }}
 
-      - name: Fix
-        run: ${{ inputs.command }}
+      - name: Build JS
+        if: ${{ inputs.js && inputs.js-build-for-lint }}
+        working-directory: ${{ inputs.js-working-directory }}
+        run: ${{ inputs.js-build }}
+
+      - name: Fix JS
+        if: ${{ inputs.js && inputs.js-command != '' }}
+        working-directory: ${{ inputs.js-working-directory }}
+        run: ${{ inputs.js-command }}
+
+      - name: Setup Go
+        if: ${{ inputs.go }}
+        uses: so1ve/workflows/setup-go@v2
+        with:
+          checkout: "false"
+          cache: "false"
+          go-version: ${{ inputs.go-version }}
+          go-version-file: ${{ inputs.go-version-file }}
+          working-directory: ${{ inputs.go-working-directory }}
+
+      - name: Install gofumpt
+        if: ${{ inputs.go && inputs.gofumpt-version != '' }}
+        working-directory: ${{ inputs.go-working-directory }}
+        run: go install "mvdan.cc/gofumpt@${{ inputs.gofumpt-version }}"
+
+      - name: Fix Go
+        if: ${{ inputs.go && inputs.go-command != '' }}
+        working-directory: ${{ inputs.go-working-directory }}
+        run: ${{ inputs.go-command }}
+
+      - name: Setup Rust
+        if: ${{ inputs.rust }}
+        uses: so1ve/workflows/setup-rust@v2
+        with:
+          checkout: "false"
+          cache: "false"
+          toolchain: ${{ inputs.rust-toolchain }}
+          components: rustfmt
+          working-directory: ${{ inputs.rust-working-directory }}
+
+      - name: Fix Rust
+        if: ${{ inputs.rust && inputs.rust-command != '' }}
+        working-directory: ${{ inputs.rust-working-directory }}
+        run: ${{ inputs.rust-command }}
+
+      - name: Stage project setup
+        if: ${{ inputs.setup != '' }}
+        shell: bash
+        run: |
+          mkdir -p .github/actions/__autofix-ci-setup
+          cp -R "${{ inputs.setup }}"/. .github/actions/__autofix-ci-setup
+
+      - name: Setup project
+        if: ${{ inputs.setup != '' }}
+        uses: ./.github/actions/__autofix-ci-setup
+
+      - name: Run custom fix
         if: ${{ inputs.command != '' }}
+        working-directory: ${{ inputs.working-directory }}
+        run: ${{ inputs.command }}
+
+      - name: Cleanup project setup
+        if: ${{ inputs.setup != '' }}
+        shell: bash
+        run: rm -rf .github/actions/__autofix-ci-setup
 
       - name: Commit
         uses: autofix-ci/action@c5b2d67aa2274e7b5a18224e8171550871fc7e4a # v1.3.4
         with:
-          commit-message: "chore: apply autofixes"
+          commit-message: ${{ inputs.commit-message }}
